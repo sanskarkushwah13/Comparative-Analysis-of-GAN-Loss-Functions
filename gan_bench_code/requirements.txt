@@ -1,0 +1,12 @@
+torch>=2.0
+torchvision>=0.15
+numpy
+scipy
+pandas
+matplotlib
+pillow
+scikit-learn
+tqdm
+pytorch-fid
+# optional, only for --feat xrv (CheXpert-specific features)
+# torchxrayvision
