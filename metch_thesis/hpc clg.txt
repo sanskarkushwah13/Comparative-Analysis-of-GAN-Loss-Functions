@@ -1,0 +1,27 @@
+user 
+ssh 2024mcsecs014@172.17.94.7
+pass user@123
+
+ls  see dir
+ 
+cd 
+mk dir
+
+conda init
+conda create -n test 
+conda activate test
+
+
+upload dataset 
+
+scp -r "D:\mtech\sem 4\project\dataset\cifar-10-batches-py_small" 2024mcsecs014@172.17.94.7:/home/2024mcsecs014/ not good 
+
+scp -r "D:\mtech\sem 4\project\dataset\euro_large\EuroSAT_RGB\EuroSAT_RGB" 2024mcsecs014@hpc2:/home/2024mcsecs014/dataset/eurosat 
+
+gpu run code
+sbatch script.sh
+ squeue -u 2024mcsecs014
+  cat myjob_5093.log
+tail -f myjob_5093.log run on gpu 
+
+change 
