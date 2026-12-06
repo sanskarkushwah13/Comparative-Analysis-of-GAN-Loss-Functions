@@ -1,0 +1,12 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Loss & Epochs & FID$\downarrow$ & Prec.$\uparrow$ & Rec.$\uparrow$ & ModeVar & TS$\downarrow$ \\
+\midrule
+Standard GAN & 100 & 31.60 & \textbf{0.805} & 0.260 & 0.254 & 0.083 \\
+LSGAN & 100 & 18.92 & 0.648 & 0.391 & 0.279 & \textbf{0.027} \\
+WGAN & 100 & 37.03 & 0.497 & 0.245 & 0.374 & 0.096 \\
+Hinge & 40 & 23.02 & 0.728 & 0.328 & 0.261 & 0.075 \\
+HWGP-GAN ($\alpha{=}0.3$) & 40 & \textbf{9.69} & 0.685 & \textbf{0.501} & \textbf{0.385} & 0.384 \\
+HWGP-GAN ($\alpha{=}0.5$) & 40 & 10.23 & 0.699 & 0.490 & 0.336 & 0.357 \\
+\bottomrule
+\end{tabular}

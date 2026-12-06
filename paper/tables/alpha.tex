@@ -1,0 +1,11 @@
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$\alpha$ & CIFAR-10 (3s) & EuroSAT (3s) & CheXpert (1s, 60 ep) & CelebA (1s) \\
+\midrule
+$0.0$ (Hinge) & 35.20{\scriptsize$\pm$2.04} & 233.20{\scriptsize$\pm$3.83} & 16.71 & 23.02 \\
+$0.3$ & 31.08{\scriptsize$\pm$0.41} & 28.69{\scriptsize$\pm$1.45} & \textbf{6.38} & \textbf{9.69} \\
+$0.5$ & \textbf{28.22{\scriptsize$\pm$2.12}} & \textbf{26.23{\scriptsize$\pm$2.42}} & 7.03 & 10.23 \\
+$0.9$ & 30.87{\scriptsize$\pm$2.54} & 28.05{\scriptsize$\pm$4.50} & -- & -- \\
+$1.0$ (WGAN-GP) & 32.33{\scriptsize$\pm$2.84} & 27.93{\scriptsize$\pm$1.58} & 12.55 & -- \\
+\bottomrule
+\end{tabular}

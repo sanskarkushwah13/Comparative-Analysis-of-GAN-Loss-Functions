@@ -1,0 +1,12 @@
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Loss & Divergence / Margin & GP & C10 (s/ep) & ES (s/ep) & CX (s/ep) & CelebA (s/ep) \\
+\midrule
+Standard GAN & JS Divergence & No & 8.5 & 16.1 & \textbf{403.2} & 410.5 \\
+LSGAN & Pearson $\chi^2$ & No & \textbf{5.9} & 15.6 & 421.4 & \textbf{410.2} \\
+WGAN & Wasserstein-1 (clip) & No & 9.2 & 14.8 & 405.9 & 410.9 \\
+Hinge & SVM Margin & No & 9.2 & \textbf{10.5} & 409.8 & 412.2 \\
+WGAN-GP & Wasserstein-1 (GP) & Yes & 13.9 & 21.4 & 408.1 & -- \\
+HWGP-GAN ($\alpha{=}0.5$) & Convex WGAN-GP + Hinge & Yes & 13.8 & 12.4 & 408.8 & 412.4 \\
+\bottomrule
+\end{tabular}
