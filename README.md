@@ -1,76 +1,101 @@
-# Comparative Analysis of GAN Loss Functions
+# Controlled Cross-Domain Evaluation of GAN Loss Functions & HWGP-GAN
 
-Comparative analysis of GAN loss functions using a DCGAN architecture for cross-domain image synthesis — natural images, remote sensing, and medical imaging.
+Official reproducible codebase for the manuscript:
+> **Controlled Cross-Domain Evaluation of GAN Loss Functions and a Hybrid Hinge--Wasserstein Objective**  
+> Sanskar Kushwah, Tawseef Ayoub Shaikh, and Mohammad Yaseen Mir  
+> *Department of Computer Science & Engineering, National Institute of Technology Srinagar*
 
-IEEE Access paper: *A Comparative Analysis of GAN Loss Functions for Cross-Domain Image Synthesis* — Kushwah & Shaikh, NIT Srinagar (2026)
+---
 
-## Results
+## Overview
 
-FID (Fréchet Inception Distance, lower is better) across three datasets. Each model was trained for 100 epochs (CIFAR-10), 150 epochs (EuroSAT), and 100 epochs (CheXpert), evaluated on 2,000 real + 2,000 generated images.
+This repository provides a **confound-free benchmark** comparing five established GAN objectives (**Standard GAN**, **LSGAN**, **WGAN**, **WGAN-GP**, **Hinge Loss**) and the proposed **HWGP-GAN** hybrid loss:
 
-| Loss              | CIFAR-10 FID↓ | EuroSAT FID↓ | CheXpert FID↓ |
-| ----------------- | ------------- | ------------ | ------------- |
-| Standard GAN      | 363.74        | 40.90        | —¹            |
-| LSGAN             | 161.46        | 39.91        | —¹            |
-| WGAN              | 102.89        | 102.88       | 58.84²        |
-| WGAN-GP           | **58.86**     | 95.55        | —¹            |
-| Hinge Loss        | 185.02        | 48.88        | —¹            |
-| **Hybrid (ours)** | 61.34         | 43.17        | **45.98**     |
+$$\mathcal{L}_D(\alpha) = \alpha\,\mathcal{L}_D^{\text{GP}} + (1 - \alpha)\,\mathcal{L}_D^{\text{hinge}}, \qquad \mathcal{L}_G(\alpha) = -\mathbb{E}_z[D(G(z))]$$
 
-¹ Not evaluated on CheXpert — *(fill in reason: compute budget / scope limited to best-performing baselines, etc.)*
-² WGAN on CheXpert suffered critic loss divergence due to overly tight weight clipping (c = 0.01); reported value reflects pre-divergence checkpoint.
+All methods share:
+- **Identical DCGAN backbone** (`Generator` + `Discriminator`)
+- **Uniform critic normalization**: `InstanceNorm2d(affine=True)` (no BatchNorm + GP conflict, no asymmetric Spectral Normalization)
+- **Identical optimization**: `Adam(lr=2e-4, betas=(0.5, 0.999))`, $n_{\text{critic}} = 1$
+- **Unbiased evaluation**: Final-checkpoint FID (10,000 samples), Precision & Recall ($k=3$, 2,048 features), pixel-space Mode Variance, and Training Stability ($TS = \sigma_{\text{FID}}/\mu_{\text{FID}}$)
 
-**Key findings:**
-- No single loss function dominates across all three domains.
-- WGAN-GP performs best on natural images (CIFAR-10).
-- LSGAN performs best on structurally regular satellite imagery (EuroSAT).
-- The proposed Hybrid Loss (WGAN-GP + Hinge) achieves the best FID on medical imaging (CheXpert) and the highest sample diversity (IBFV = 0.784) across all three datasets.
+---
+
+## Verified Benchmark Results (Final-Epoch 10k FID $\downarrow$)
+
+### Multi-Seed Controlled Runs (3 Seeds, Mean $\pm$ s.d.)
+
+| Loss | $\alpha$ | CIFAR-10 FID $\downarrow$ | CIFAR-10 Recall $\uparrow$ | EuroSAT RGB FID $\downarrow$ | EuroSAT Recall $\uparrow$ |
+|---|---|---|---|---|---|
+| **HWGP-GAN (Proposed)** | **0.5** | **28.22 ± 2.12** | **0.381 ± 0.016** | **26.23 ± 2.42** | **0.426 ± 0.020** |
+| HWGP-GAN | 0.9 | 30.87 ± 2.54 | 0.345 ± 0.022 | 28.05 ± 4.50 | 0.390 ± 0.047 |
+| HWGP-GAN | 0.3 | 31.08 ± 0.41 | 0.351 ± 0.019 | 28.69 ± 1.45 | 0.389 ± 0.042 |
+| WGAN-GP | 1.0 | 32.33 ± 2.84 | 0.331 ± 0.034 | 27.93 ± 1.58 | 0.372 ± 0.003 |
+| Hinge Loss | 0.0 | 35.20 ± 2.04 | 0.312 ± 0.015 | 233.20 ± 3.83 | 0.007 ± 0.010 |
+| Standard GAN | — | 36.95 ± 0.58 | 0.310 ± 0.015 | 218.21 ± 12.55 | 0.003 ± 0.005 |
+| LSGAN | — | 38.81 ± 2.84 | 0.272 ± 0.019 | 90.25 ± 8.52 | 0.134 ± 0.025 |
+| WGAN | — | 69.01 ± 4.82 | 0.130 ± 0.001 | 71.72 ± 1.60 | 0.089 ± 0.024 |
+
+### Single-Seed Evaluations (CheXpert 60 Epochs & CelebA)
+
+| Loss | CheXpert FID $\downarrow$ | CheXpert Recall $\uparrow$ | CelebA FID $\downarrow$ | CelebA Recall $\uparrow$ |
+|---|---|---|---|---|
+| HWGP-GAN ($\alpha=0.3$) | **6.38** | **0.547** | **9.69** | **0.501** |
+| HWGP-GAN ($\alpha=0.5$) | 7.03 | 0.538 | 10.23 | 0.490 |
+| LSGAN | 9.18 | 0.500 | 18.92 | 0.391 |
+| WGAN-GP | 12.55 | 0.467 | — | — |
+| Standard GAN | 16.51 | 0.350 | 31.60 | 0.260 |
+| Hinge Loss | 16.71 | 0.412 | 23.02 | 0.328 |
+| WGAN | 66.23 | 0.067 | 37.03 | 0.245 |
+
+---
 
 ## Repository Structure
 
-```
+```text
 .
-├── comparison_loss_function/   # Baseline loss function experiments (Standard GAN, LSGAN, WGAN, WGAN-GP, Hinge)
-├── hybrid_loss_function/       # Proposed Hybrid Loss (WGAN-GP + Hinge) implementation and experiments
-├── requirements.txt
-└── README.md
+├── train.py                # Unified controlled DCGAN trainer (all 6 losses + alpha sweep)
+├── make_jobs.py            # Generates reproducible SLURM/CLI job matrix
+├── missing_jobs.py         # Verifies completed epochs and detects incomplete runs
+├── aggregate.py            # Computes mean ± std, TS (Eq. 14), t-tests, and LaTeX tables
+├── make_paper_figs.py      # Generates sample grids, cost comparison, and FID curves
+├── slurm_array.sh          # SLURM job array submission script
+├── requirements.txt        # Python dependencies
+├── results/                # Aggregated CSVs and timing summaries
+├── paper/                  # LaTeX sources (main.tex, main_no_celeba.tex), tables, figures
+└── docs/                   # Point-by-point reviewer response letter
 ```
 
-## Quickstart
+---
 
+## Quickstart & Reproduction
+
+### 1. Install Dependencies
 ```bash
 pip install -r requirements.txt
-python src/train.py --loss hybrid --dataset cifar10 --epochs 100
 ```
 
-## Datasets
+### 2. Expected Dataset Layout (`--data_root ~/dataset`)
+- **CIFAR-10:** Auto-downloaded by `torchvision` into `~/dataset/cifar10/`
+- **EuroSAT (RGB):** `~/dataset/eurosat/EuroSAT_RGB/<class_name>/*.jpg`
+- **CheXpert:** `~/dataset/CheXpert-v1.0-small/{train.csv, valid.csv, train/...}` (frontal views; unconditional synthesis)
+- **CelebA:** `~/dataset/celeba_raw/img_align_celeba/*.jpg` (first 162,770 sorted images = standard train split)
 
-- **CIFAR-10**: auto-downloads via `torchvision`
-- **EuroSAT**: [download link](https://madm.dfki.de/files/sentinel/EuroSAT.zip) → `data/EuroSAT/`
-- **CheXpert**: [Stanford ML Group](https://stanfordmlgroup.github.io/competitions/chexpert/) → `data/CheXpert/` (Kaggle mirror used for prototyping: [link](https://www.kaggle.com/code/sanskarkushwah13/cxpertdataset/edit))
-
-## Reproduce All Results
-
-
-
+### 3. Single Run Example
 ```bash
-bash experiments/cifar10/run_all.sh
-bash experiments/eurosat/run_all.sh
-bash experiments/chexpert/run_all.sh
+python train.py --dataset cifar10 --loss hybrid --alpha 0.5 --seed 0 --epochs 100 --batch_size 128 --img_size 32 --fid_pool 10000
 ```
 
-## Citation
-
-```bibtex
-@article{sanskarkushwah,
-  title   = {A Comparative Analysis of GAN Loss Functions for Cross-Domain Image Synthesis},
-  author  = {Kushwah, Sanskar and Shaikh, Tawseef Ayoub},
-  journal = {IEEE Access},
-  year    = {2026},
-  note    = {Manuscript in preparation}
-}
+### 4. Full Benchmark via SLURM
+```bash
+python make_jobs.py --seeds 0 1 2 --data_root /path/to/dataset --out_root ./results > jobs.txt
+sbatch --array=1-$(wc -l < jobs.txt) slurm_array.sh jobs.txt
+python missing_jobs.py --jobs jobs.txt --results ./results
+python aggregate.py --results ./results --out paper/summary.csv
+python make_paper_figs.py --results ./results --out paper/figs
 ```
+
+---
 
 ## Acknowledgements
-
-Experiments were conducted on the NIT Srinagar HPC facility (NVIDIA H100, SLURM).
+Experiments were conducted on an NVIDIA H100 GPU at the **High Performance Computing (HPC) Facility, NIT Srinagar**.

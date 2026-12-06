@@ -1,0 +1,294 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{textcomp}
+\graphicspath{{figs/}}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\newtheorem{proposition}{Proposition}
+\newcommand{\hy}{HWGP-GAN}
+\input{results_macros}
+\newcommand{\genfig}[2]{\IfFileExists{figs/#1}{\includegraphics[#2]{#1}}{\fbox{\parbox{0.8\columnwidth}{\centering\footnotesize [\detokenize{#1}: missing]}}}}
+
+\begin{document}
+
+\title{Controlled Cross-Domain Evaluation of GAN Loss Functions and a Hybrid Hinge--Wasserstein Objective}
+
+\author{\IEEEauthorblockN{Sanskar Kushwah, Tawseef Ayoub Shaikh, and Mohammad Yaseen Mir}
+\IEEEauthorblockA{Department of Computer Science \& Engineering, National Institute of Technology, Srinagar, J\&K, India--190006\\
+Email: \{2024MCSECS014, tawseef.shaikh\}@nitsri.ac.in, yaseen.eng10@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+The adversarial objective strongly influences the stability, fidelity, and diversity of generative adversarial networks (GANs), yet guidance on which loss suits which image domain under identical optimisation controls remains limited. We compare five established objectives---standard GAN (binary cross-entropy), least-squares GAN (LSGAN), Wasserstein GAN (WGAN), WGAN with gradient penalty (WGAN-GP), and hinge loss---against HWGP-GAN, a convex combination of the WGAN-GP and hinge critic losses with a shared generator objective. Every model uses a unified DCGAN backbone with identical \texttt{InstanceNorm2d} critic normalisation, identical Adam optimisation ($\mathrm{lr}=2\times 10^{-4}$, $n_{\mathrm{critic}}=1$), and no spectral normalisation, evaluated across four structurally distinct domains: natural objects (CIFAR-10), RGB satellite tiles (EuroSAT), diagnostic chest radiographs (CheXpert), and human faces (CelebA). Evaluation uses final-checkpoint FID from $10{,}000$ samples, precision and recall, pixel-space mode variance, numerical training stability ($TS$), measured wall-clock cost, Welch's $t$-tests with Holm correction, and an $\alpha$-mixing ablation ($\alpha\in\{0.0,0.3,0.5,0.9,1.0\}$). \abstractResults{}
+\end{abstract}
+
+\begin{IEEEkeywords}
+generative adversarial networks, GAN loss functions, hybrid loss, Fr\'echet Inception Distance, precision and recall, medical imaging, remote sensing
+\end{IEEEkeywords}
+
+\section{Introduction}
+Generative adversarial networks (GANs)~\cite{goodfellow} are widely used for visual synthesis~\cite{stylegan,biggan,cyclegan}, and for augmenting scarce data in medical imaging~\cite{yi,fridadar} and remote sensing~\cite{eurosat,adedeji}. Their training remains delicate because the adversarial loss determines both the statistical divergence minimised between real ($p_r$) and generated ($p_g$) distributions and the gradient signal propagated back to the generator. The original cross-entropy objective minimises the Jensen--Shannon divergence and can suffer from vanishing gradients~\cite{arjovsky17}; alternatives include LSGAN~\cite{lsgan}, WGAN~\cite{wgan}, WGAN-GP~\cite{wgangp}, and the hinge loss~\cite{geometric,sn}.
+
+Large-scale studies~\cite{lucic,kurach} fixed the backbone architecture while varying losses, normalisation, and regularisation, concluding that hyperparameter settings and normalisation often dominate objective choice on natural-image benchmarks. In practical comparisons, however, losses are frequently confounded with asymmetric critic normalisation (e.g., applying spectral normalisation or TTUR~\cite{ttur} only to Wasserstein-family losses, or retaining BatchNorm alongside gradient penalties). It therefore remains unclear how loss rankings behave across structurally distinct modalities when these confounds are strictly matched.
+
+\textbf{Contributions.}
+\begin{enumerate}
+\item A confound-free cross-loss benchmark on a unified DCGAN backbone (\texttt{InstanceNorm2d}, Adam $\mathrm{lr}{=}2{\times}10^{-4}$, $n_{\mathrm{critic}}{=}1$) across four domains: natural scenes (CIFAR-10), RGB satellite patches (EuroSAT), chest radiographs (CheXpert), and faces (CelebA).
+\item Multi-seed statistical validation (three seeds on CIFAR-10 and EuroSAT; single-seed baselines on CheXpert and CelebA) using $10{,}000$-sample final-checkpoint FID, precision/recall, pixel-space mode variance, numerical stability ($TS$), wall-clock training cost, and Holm-adjusted Welch $t$-tests.
+\item Evaluation of HWGP-GAN, a convex interpolation of WGAN-GP and hinge critic losses (Eq.~\eqref{eq:hyb}), accompanied by a candid gradient analysis, a five-point $\alpha$ ablation, and an explicit account of limitations.
+\end{enumerate}
+
+\section{Background and Related Work}
+A generator $G$ maps latent noise $z\sim\mathcal N(0,I)$ to images and a critic $D$ scores them. The original minimax game~\cite{goodfellow} is
+\begin{equation}
+\min_G\max_D\; \mathbb{E}_{x\sim p_r}[\log D(x)]+\mathbb{E}_{z}[\log(1-D(G(z)))].
+\label{eq:minimax}
+\end{equation}
+DCGAN~\cite{dcgan} stabilised convolutional synthesis using strided convolutions and normalisation. Table~\ref{tab:loss} summarises the compared critic and generator objectives.
+
+\textbf{LSGAN}~\cite{lsgan} replaces log-loss with squared error (minimising Pearson $\chi^2$ divergence):
+\begin{equation}
+\mathcal{L}_D=\tfrac12\mathbb{E}_x[(D(x)-1)^2]+\tfrac12\mathbb{E}_z[D(G(z))^2].
+\end{equation}
+\textbf{WGAN}~\cite{wgan} approximates the Wasserstein-1 distance
+\begin{equation}
+W(p_r,p_g)=\inf_{\gamma\in\Pi(p_r,p_g)}\mathbb{E}_{(x,y)\sim\gamma}\big[\lVert x-y\rVert\big]
+\label{eq:w1}
+\end{equation}
+using weight clipping ($c=0.01$) with $\mathcal{L}_D=\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]$. \textbf{WGAN-GP}~\cite{wgangp} replaces clipping with a gradient penalty on interpolates $\hat x=\epsilon x+(1-\epsilon)G(z)$, $\epsilon\sim U[0,1]$:
+\begin{equation}
+\mathcal{L}_D^{\text{GP}}=\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]+\lambda\,\mathbb{E}_{\hat x}\big[(\lVert\nabla_{\hat x}D(\hat x)\rVert_2-1)^2\big].
+\label{eq:gp}
+\end{equation}
+\textbf{Hinge loss}~\cite{geometric,sn} enforces an SVM-style margin:
+\begin{equation}
+\mathcal{L}_D^{\text{hinge}}=\mathbb{E}_x[\max(0,1-D(x))]+\mathbb{E}_z[\max(0,1+D(G(z)))].
+\label{eq:hinge}
+\end{equation}
+Gradient penalties on alternative adversarial objectives have also been investigated~\cite{mescheder}. In medical imaging, GANs support data augmentation~\cite{fridadar}, cross-modality translation~\cite{nie}, and denoising~\cite{wolterink}; in remote sensing, they augment land-cover classifiers~\cite{eurosat,adedeji}.
+
+\section{Methodology}
+\subsection{Datasets and Pre-processing}
+\textbf{CIFAR-10}~\cite{cifar}: $50{,}000$ training RGB images at native $32{\times}32$ resolution across $10$ object classes.
+\textbf{EuroSAT (RGB)}~\cite{eurosat}: $27{,}000$ Sentinel-2 patches ($64{\times}64$, $10$ classes) using \emph{only the three visible RGB bands} (the $13$-band multispectral tensor is not used), augmented with random horizontal and vertical flips.
+\textbf{CheXpert}~\cite{chexpert}: $191{,}027$ frontal-view chest radiographs resized to $64{\times}64$ RGB. Generation is strictly \emph{unconditional}: pathology labels and uncertain-label policies play no role in generator or critic training.
+\textbf{CelebA}~\cite{celeba}: $162{,}770$ official training facial images (\texttt{img\_align\_celeba}), centre-cropped ($178{\times}178$) and resized to $64{\times}64$. All images are normalised to $[-1,1]$.
+
+\subsection{Unified DCGAN Architecture}
+All experiments share the DCGAN topology of Fig.~\ref{fig:arch}. The generator maps $z\in\mathbb{R}^{100}$ via transposed convolutions ($4{\times}4$ kernels, \texttt{BatchNorm2d}, ReLU, final Tanh) to $3{\times}32{\times}32$ (CIFAR-10) or $3{\times}64{\times}64$ (EuroSAT, CheXpert, CelebA). To eliminate BatchNorm--gradient-penalty interference while keeping the architecture identical across all six losses, the critic uses strided convolutions with LeakyReLU ($0.2$) and \texttt{InstanceNorm2d(affine=True)} uniformly for every loss, producing a raw scalar logit without a built-in sigmoid and without spectral normalisation.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.98\columnwidth]{arch.jpg}
+\caption{Unified DCGAN backbone ($64{\times}64$ RGB configuration; $32{\times}32$ for CIFAR-10 omits the last upsampling/downsampling stage). In all runs, the critic outputs a raw logit and uses \texttt{InstanceNorm2d} without spectral normalisation.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Objectives and Hybrid Formulation}
+Table~\ref{tab:loss} summarises all compared objectives. \textbf{HWGP-GAN} interpolates the WGAN-GP and hinge critic losses via $\alpha\in[0,1]$:
+\begin{equation}
+\begin{aligned}
+\mathcal{L}_D(\alpha)&=\alpha\,\mathcal{L}_D^{\text{GP}}+(1-\alpha)\,\mathcal{L}_D^{\text{hinge}}\\
+&=\alpha\Big[\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]+\lambda\,\mathbb{E}_{\hat x}\big[(\lVert\nabla_{\hat x}D(\hat x)\rVert_2-1)^2\big]\Big]\\
+&\quad+(1-\alpha)\Big[\mathbb{E}_x[\max(0,1-D(x))]+\mathbb{E}_z[\max(0,1+D(G(z)))]\Big],
+\end{aligned}
+\label{eq:hyb}
+\end{equation}
+while keeping the shared generator objective
+\begin{equation}
+\mathcal{L}_G(\alpha)=-\mathbb{E}_z[D(G(z))].
+\label{eq:hybg}
+\end{equation}
+Setting $\alpha=1$ recovers WGAN-GP and $\alpha=0$ recovers the unpenalised hinge loss.
+
+\begin{table}[!tb]
+\caption{Objectives of the Compared Losses}
+\label{tab:loss}
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Loss & Critic objective $\mathcal L_D$ & Generator objective $\mathcal L_G$\\
+\midrule
+Standard GAN & $-\mathbb E[\log D(x)]-\mathbb E[\log(1-D(G(z)))]$ & $-\mathbb E[\log D(G(z))]$\\
+LSGAN & $\tfrac12\mathbb E[(D(x)-1)^2]+\tfrac12\mathbb E[D(G(z))^2]$ & $\tfrac12\mathbb E[(D(G(z))-1)^2]$\\
+WGAN & $-\mathbb E[D(x)]+\mathbb E[D(G(z))]$ (clipping) & $-\mathbb E[D(G(z))]$\\
+WGAN-GP & $\mathcal L_D^{\text{GP}}$ & $-\mathbb E[D(G(z))]$\\
+Hinge & $\mathcal L_D^{\text{hinge}}$ & $-\mathbb E[D(G(z))]$\\
+HWGP-GAN & $\alpha\mathcal L_D^{\text{GP}}+(1-\alpha)\mathcal L_D^{\text{hinge}}$ & $-\mathbb E[D(G(z))]$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{What the Shared Generator Objective Implies}
+\begin{proposition}
+For any fixed critic $D$, the generator gradient under $\mathcal L_G=-\mathbb E_z[D(G_\theta(z))]$ is $\nabla_\theta\mathcal L_G=-\mathbb E_z\!\left[J_\theta G_\theta(z)^{\top}\nabla_x D(G_\theta(z))\right]$ and does not contain $\alpha$ explicitly.
+\end{proposition}
+\begin{proof}
+$\mathcal L_G$ in Eq.~\eqref{eq:hybg} does not depend on $\alpha$; the result follows directly by the chain rule.
+\end{proof}
+This proposition is deliberately modest: (i) $\alpha$ still shapes generator updates \emph{indirectly} through the critic that minimises $\mathcal L_D(\alpha)$, so Eq.~\eqref{eq:hybg} does not prove that generator gradients are non-vanishing or that training is unconditionally stable; (ii) the gradient penalty is a soft regulariser rather than an exact $1$-Lipschitz constraint, with effective weight $\alpha\lambda$ ($0.5\lambda=5$ at $\alpha=0.5$, vanishing at $\alpha=0$); and (iii) the two critic terms differ in scale and curvature (unbounded linear Wasserstein score difference versus saturating hinge margin). We therefore treat $\alpha$ sensitivity as an empirical question (Section~\ref{sec:ablation}).
+
+\subsection{Matched Training Protocol}
+Every loss shares identical optimisation: Adam with $\beta=(0.5,0.999)$, learning rate $2\times 10^{-4}$ for both $G$ and $D$, $n_{\mathrm{critic}}=1$ critic update per generator update, \texttt{InstanceNorm2d} in $D$, and no spectral normalisation. WGAN clips discriminator backbone weights to $[-0.01,0.01]$; WGAN-GP and HWGP-GAN use $\lambda=10$. Batch sizes are $128$ (CIFAR-10, CelebA), $64$ (EuroSAT), and $32$ (CheXpert). Training runs for $100$ epochs on CIFAR-10 ($3$ seeds), $150$ epochs on EuroSAT ($3$ seeds), $60$ epochs on CheXpert ($1$ seed), and $40$--$100$ epochs on CelebA ($1$ seed) on a single NVIDIA H100 GPU.
+
+\subsection{Evaluation and Statistics}
+\textbf{FID}~\cite{ttur} is computed from Inception-v3 pool-3 features~\cite{inception} using $10{,}000$ generated images against $10{,}000$ real training images at the \emph{final checkpoint} (no best-checkpoint cherry-picking). Because of $32\times 32$/$64\times 64$ resolution and $10{,}000$-sample size, FID values are not directly comparable with $50{,}000$-sample published numbers. \textbf{Precision and recall}~\cite{prec} use $k=3$ nearest neighbours over $2{,}048$ feature vectors. \textbf{Mode variance} reports intra-batch pixel-space variance $\mathrm{Var}(G(z))$ over normalised outputs $G(z)\in[-1,1]$. \textbf{Training stability} is measured numerically as $TS=\sigma_{\mathrm{FID}}/\mu_{\mathrm{FID}}$ over the last five evaluation checkpoints (lower is more stable). On multi-seed datasets, we report mean $\pm$ sample s.d.\ and compare HWGP-GAN ($\alpha=0.5$) against each baseline via Welch's $t$-test with Holm correction and Cohen's $d$.
+
+\section{Results}
+\subsection{Cross-Domain Quantitative Comparison}
+\textbf{CIFAR-10 ($3$ seeds).} \resCifar{} (Table~\ref{tab:cifar}). Hinge, Standard GAN, and LSGAN achieve higher precision ($0.785$--$0.796$) at lower recall ($0.272$--$0.312$), whereas WGAN has the highest pixel variance ($0.327$) alongside the worst FID ($69.01$) and recall ($0.130$).
+
+\textbf{EuroSAT RGB ($3$ seeds).} \resEuro{} (Table~\ref{tab:euro}). Baseline rankings reverse sharply relative to CIFAR-10: Hinge and Standard GAN collapse (recall $0.007$ and $0.003$; mode variance $0.023$--$0.025$), whereas gradient-penalised critics (WGAN-GP and HWGP-GAN) prevent collapse and achieve recall $0.372$--$0.426$.
+
+\textbf{CheXpert ($1$ seed, $60$ epochs).} \resChex{} (Table~\ref{tab:chex}). Because ImageNet Inception-v3 features are imperfectly aligned with grayscale radiographs, CheXpert FID magnitudes are lower overall and should not be compared across domains.
+
+\textbf{CelebA ($1$ seed).} \resCelebA{} (Table~\ref{tab:celeba}). Figs.~\ref{fig:samples}--\ref{fig:qd} visualise final samples, FID trajectories, and quality--diversity trade-offs across domains.
+
+\begin{table}[!tb]
+\caption{CIFAR-10 Results ($3$ Seeds, Mean $\pm$ s.d., $10{,}000$-Sample Final FID)}
+\label{tab:cifar}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/main_cifar10}}
+\end{table}
+
+\begin{table}[!tb]
+\caption{EuroSAT RGB Results ($3$ Seeds, Mean $\pm$ s.d., $10{,}000$-Sample Final FID)}
+\label{tab:euro}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/main_eurosat}}
+\end{table}
+
+\begin{table}[!tb]
+\caption{CheXpert Results ($1$ Seed, $60$ Epochs, Batch Size $32$)}
+\label{tab:chex}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/main_chexpert}}
+\end{table}
+
+\begin{table}[!tb]
+\caption{CelebA Results ($1$ Seed, $64{\times}64$)}
+\label{tab:celeba}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/main_celeba}}
+\end{table}
+
+\begin{figure*}[!tb]
+\centering
+\genfig{fig_samples_comparison.pdf}{width=0.96\textwidth}
+\caption{Qualitative comparison of generated samples ($4{\times}4$ grids) across all six adversarial objectives and four domains. On EuroSAT, Standard GAN and Hinge collapse to uniform textures, whereas WGAN-GP and HWGP-GAN preserve diverse land-cover structures.}
+\label{fig:samples}
+\end{figure*}
+
+\begin{figure*}[!tb]
+\centering
+\genfig{fig_fid_curves.pdf}{width=0.94\textwidth}
+\caption{FID evolution versus epoch (mean $\pm$ s.d.\ over $3$ seeds on CIFAR-10 and EuroSAT; logarithmic vertical scale).}
+\label{fig:fid}
+\end{figure*}
+
+\begin{figure*}[!tb]
+\centering
+\genfig{fig_quality_diversity.pdf}{width=0.98\textwidth}
+\caption{Final FID versus recall across all four domains (mean $\pm$ s.d.\ where multi-seed; ideal point is the top-left corner: low FID, high recall).}
+\label{fig:qd}
+\end{figure*}
+
+\subsection{Significance Tests and Mixing-Weight ($\alpha$) Ablation}
+\label{sec:ablation}
+Table~\ref{tab:signif} reports Welch's $t$-tests comparing HWGP-GAN ($\alpha=0.5$) with each baseline. On both CIFAR-10 and EuroSAT, HWGP-GAN ($\alpha=0.5$) significantly outperforms Standard GAN, LSGAN, WGAN, and Hinge ($p_{\mathrm{Holm}}\le 0.042$ on CIFAR-10; $p_{\mathrm{Holm}}\le 0.007$ on EuroSAT), while its advantage over WGAN-GP ($-4.11$ and $-1.70$ FID) is not statistically significant at $n=3$ ($p_{\mathrm{Holm}}=0.121$ and $0.376$).
+
+Table~\ref{tab:alpha} and Fig.~\ref{fig:alpha} vary $\alpha\in\{0.0,0.3,0.5,0.9,1.0\}$. On CIFAR-10 and EuroSAT, $\alpha=0.5$ achieves the lowest mean FID ($28.22$ and $26.23$), while all penalised variants ($\alpha\in[0.3,1.0]$) remain within $\sim 3$ FID of each other; on CheXpert and CelebA, $\alpha=0.3$ slightly edges out $\alpha=0.5$. Removing the penalty ($\alpha=0.0$, pure hinge) causes severe EuroSAT collapse ($233.20$ FID), indicating that the gradient-penalty component drives stability on structured imagery.
+
+\begin{table}[!tb]
+\caption{HWGP-GAN ($\alpha{=}0.5$) vs.\ Baselines ($\Delta\mathrm{FID}<0$ Favours HWGP-GAN; Welch $t$-test, Holm-Adjusted)}
+\label{tab:signif}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/signif}}
+\end{table}
+
+\begin{table}[!tb]
+\caption{Final FID Across Mixing Weight $\alpha$ ($0{=}$Hinge, $1{=}$WGAN-GP)}
+\label{tab:alpha}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/alpha}}
+\end{table}
+
+\begin{figure*}[!tb]
+\centering
+\genfig{fig_alpha.pdf}{width=0.98\textwidth}
+\caption{Final FID versus mixing weight $\alpha$ across all four domains (mean $\pm$ s.d.\ on CIFAR-10 and EuroSAT; logarithmic vertical scale).}
+\label{fig:alpha}
+\end{figure*}
+
+\subsection{Cost Function Comparison and Computational Cost}
+Table~\ref{tab:cost} and Fig.~\ref{fig:cost} compare the divergence/margin properties and measured median epoch times under matched $n_{\mathrm{critic}}=1$ on an NVIDIA H100. Because WGAN-GP and HWGP-GAN compute second-order mixed derivatives for the gradient penalty, they incur higher per-epoch cost than unpenalised objectives. On CIFAR-10, Hinge takes $9.2$~s/epoch ($15.3$~min total) versus $13.9$~s/epoch ($23.2$~min) for WGAN-GP---roughly $1.5\times$ faster rather than $5\times$, so any $1/5$-cost claim is withdrawn. On EuroSAT, HWGP-GAN ($\alpha=0.5$) averages $12.4$~s/epoch ($31.2$~min over $150$ epochs), adding negligible overhead relative to pure WGAN-GP while yielding the best FID and recall on both multi-seed datasets. On CelebA ($162{,}770$ images), data I/O dominates per-epoch runtime ($\approx 410$--$414$~s/epoch across all losses).
+
+\begin{table}[!tb]
+\caption{Cost Function Properties and Median Time per Epoch (s/epoch, H100)}
+\label{tab:cost}
+\centering\scriptsize
+\resizebox{\columnwidth}{!}{\input{tables/cost}}
+\end{table}
+
+\begin{figure}[!tb]
+\centering
+\genfig{fig_cost_comparison.pdf}{width=0.98\columnwidth}
+\caption{Measured median wall-clock time per epoch across loss functions under matched $n_{\mathrm{critic}}=1$ and \texttt{InstanceNorm2d}.}
+\label{fig:cost}
+\end{figure}
+
+\section{Discussion and Limitations}
+\textbf{What the evidence supports.} First, baseline rankings are strongly domain-dependent: Hinge and Standard GAN perform competitively on CIFAR-10 ($35.20$ and $36.95$ FID) yet collapse completely on EuroSAT ($233.20$ and $218.21$ FID, recall $<0.01$). Second, gradient-penalised critics (WGAN-GP and HWGP-GAN with $\alpha\in[0.3,1.0]$) prevent EuroSAT collapse and achieve the top FID/recall cluster across domains. Third, HWGP-GAN ($\alpha=0.5$) obtains the lowest mean FID on CIFAR-10 and EuroSAT and significantly outperforms all four non-WGAN-GP baselines ($p_{\mathrm{Holm}}\le 0.042$), though its margin over WGAN-GP is not statistically significant at $n=3$.
+
+\textbf{What the evidence does not support.} Because $\alpha=0$ removes both the Wasserstein term and the gradient penalty, the current comparison does not separate the contribution of the hinge margin from that of the gradient penalty alone (which requires a decoupled Hinge+GP baseline).
+
+\textbf{Limitations.}
+(1) \emph{Single backbone and resolution:} All experiments use one DCGAN architecture at $32{\times}32$ and $64{\times}64$; results may differ on residual or style-based architectures at higher resolutions.
+(2) \emph{Sample size and statistical power:} Three seeds on CIFAR-10/EuroSAT limit power for small gaps against WGAN-GP, while CheXpert ($60$ epochs, batch size $32$) and CelebA ($40$--$100$ epochs) currently have single-seed runs.
+(3) \emph{Evaluation metrics:} FID and precision/recall use ImageNet-pretrained Inception-v3 features, which are suboptimal for radiographs; $10{,}000$-sample low-resolution FIDs are not comparable to $50{,}000$-sample benchmarks.
+(4) \emph{Modality and clinical scope:} EuroSAT uses only the $3$ RGB bands rather than $13$ multispectral bands, and clinical utility on CheXpert requires downstream pathology classification or radiologist validation.
+(5) \emph{Incomplete decoupling:} A standalone Hinge+GP control and separate variation of $\alpha\lambda$ remain to be evaluated.
+
+\section{Conclusion and Future Work}
+Under a matched protocol controlling architecture, critic normalisation (\texttt{InstanceNorm2d}), and update schedule ($n_{\mathrm{critic}}=1$), HWGP-GAN ($\alpha=0.5$) attains the lowest mean FID and highest recall on CIFAR-10 ($28.22\pm 2.12$, recall $0.381$) and EuroSAT ($26.23\pm 2.42$, recall $0.426$), while $\alpha\in\{0.3,0.5\}$ also achieves the lowest single-seed FID on CheXpert ($6.38$--$7.03$) and CelebA ($9.69$--$10.23$). Gradient regularisation is the primary factor preventing collapse on structured satellite imagery, whereas baseline rankings shift markedly across domains.
+
+\textbf{Future Work.} Future extensions will: (i)~evaluate a decoupled Hinge+GP baseline alongside finer $\alpha\in\{0.1,0.7\}$ and dynamic annealing schedules $\alpha(t):1\to 0.5$ to isolate hinge-margin effects from Lipschitz regularisation; (ii)~extend the matched-protocol benchmark to higher-resolution ResNet and StyleGAN backbones ($256{\times}256$); (iii)~incorporate radiograph-specific CheXpert DenseNet-121 feature distances, SSIM, and downstream diagnostic AUC evaluation; and (iv)~benchmark full $13$-band multispectral EuroSAT synthesis with isolated FLOPs and GPU-memory profiling.
+
+\begin{thebibliography}{99}\small
+\bibitem{goodfellow} I. J. Goodfellow \emph{et al.}, ``Generative adversarial nets,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 27, 2014, pp. 2672--2680.
+\bibitem{stylegan} T. Karras, S. Laine, and T. Aila, ``A style-based generator architecture for generative adversarial networks,'' in \emph{Proc. IEEE/CVF CVPR}, 2019, pp. 4401--4410.
+\bibitem{biggan} A. Brock, J. Donahue, and K. Simonyan, ``Large scale GAN training for high fidelity natural image synthesis,'' in \emph{Proc. ICLR}, 2019.
+\bibitem{cyclegan} J.-Y. Zhu \emph{et al.}, ``Unpaired image-to-image translation using cycle-consistent adversarial networks,'' in \emph{Proc. IEEE ICCV}, 2017, pp. 2223--2232.
+\bibitem{yi} X. Yi, E. Walia, and P. Babyn, ``Generative adversarial network in medical imaging: A review,'' \emph{Med. Image Anal.}, vol. 58, Art. no. 101552, 2019.
+\bibitem{fridadar} M. Frid-Adar \emph{et al.}, ``GAN-based synthetic medical image augmentation for increased CNN performance in liver lesion classification,'' \emph{Neurocomputing}, vol. 321, pp. 321--331, 2018.
+\bibitem{eurosat} P. Helber \emph{et al.}, ``EuroSAT: A novel dataset and deep learning benchmark for land use and land cover classification,'' \emph{IEEE J. Sel. Topics Appl. Earth Observ. Remote Sens.}, vol. 12, no. 7, pp. 2217--2226, Jul. 2019.
+\bibitem{adedeji} O. Adedeji, O. Aremu, and O. Babatunde, ``Image augmentation for satellite images,'' arXiv:2207.14580, 2022.
+\bibitem{arjovsky17} M. Arjovsky and L. Bottou, ``Towards principled methods for training generative adversarial networks,'' arXiv:1701.04862, 2017.
+\bibitem{lsgan} X. Mao \emph{et al.}, ``Least squares generative adversarial networks,'' in \emph{Proc. IEEE ICCV}, 2017, pp. 2794--2802.
+\bibitem{wgan} M. Arjovsky, S. Chintala, and L. Bottou, ``Wasserstein generative adversarial networks,'' in \emph{Proc. ICML}, vol. 70, 2017, pp. 214--223.
+\bibitem{wgangp} I. Gulrajani \emph{et al.}, ``Improved training of Wasserstein GANs,'' in \emph{Proc. NeurIPS}, vol. 30, 2017.
+\bibitem{geometric} J. H. Lim and J. C. Ye, ``Geometric GAN,'' arXiv:1705.02894, 2017.
+\bibitem{sn} T. Miyato \emph{et al.}, ``Spectral normalization for generative adversarial networks,'' in \emph{Proc. ICLR}, 2018.
+\bibitem{lucic} M. Lucic \emph{et al.}, ``Are GANs created equal? A large-scale study,'' in \emph{Proc. NeurIPS}, vol. 31, 2018.
+\bibitem{kurach} K. Kurach \emph{et al.}, ``A large-scale study on regularization and normalization in GANs,'' in \emph{Proc. ICML}, 2019.
+\bibitem{dcgan} A. Radford, L. Metz, and S. Chintala, ``Unsupervised representation learning with deep convolutional generative adversarial networks,'' in \emph{Proc. ICLR}, 2016.
+\bibitem{mescheder} L. Mescheder, A. Geiger, and S. Nowozin, ``Which training methods for GANs do actually converge?'' in \emph{Proc. ICML}, 2018, pp. 3481--3490.
+\bibitem{nie} D. Nie \emph{et al.}, ``Medical image synthesis with context-aware generative adversarial networks,'' in \emph{Proc. MICCAI}, 2017, pp. 417--425.
+\bibitem{wolterink} J. M. Wolterink \emph{et al.}, ``Generative adversarial networks for noise reduction in low-dose CT,'' \emph{IEEE Trans. Med. Imag.}, vol. 36, no. 12, pp. 2536--2545, Dec. 2017.
+\bibitem{cifar} A. Krizhevsky, ``Learning multiple layers of features from tiny images,'' Univ. Toronto, Toronto, ON, Canada, Tech. Rep., 2009.
+\bibitem{chexpert} J. Irvin \emph{et al.}, ``CheXpert: A large chest radiograph dataset with uncertainty labels and expert comparison,'' in \emph{Proc. AAAI}, vol. 33, no. 1, 2019, pp. 590--597.
+\bibitem{celeba} Z. Liu, P. Luo, X. Wang, and X. Tang, ``Deep learning face attributes in the wild,'' in \emph{Proc. IEEE ICCV}, 2015, pp. 3730--3738.
+\bibitem{ttur} M. Heusel \emph{et al.}, ``GANs trained by a two time-scale update rule converge to a local Nash equilibrium,'' in \emph{Proc. NeurIPS}, vol. 30, 2017.
+\bibitem{inception} C. Szegedy \emph{et al.}, ``Rethinking the Inception architecture for computer vision,'' in \emph{Proc. IEEE CVPR}, 2016, pp. 2818--2826.
+\bibitem{prec} T. Kynk\"a\"anniemi \emph{et al.}, ``Improved precision and recall metric for assessing generative models,'' in \emph{Proc. NeurIPS}, vol. 32, 2019.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pth
+*.pt
+*.tgz
+*.zip
+logs/
+data/
+dataset/
+checkpoints/
+samples/
+jobs.txt
+jobs_missing.txt
+jobs_rest.txt
+paper_hpc/
+.DS_Store

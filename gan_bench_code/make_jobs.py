@@ -1,40 +1,100 @@
-"""Write jobs.txt (one command per line) for a SLURM array.
-python make_jobs.py --seeds 0 1 2 3 4 --chexpert_root /path/to/CheXpert-v1.0-small > jobs.txt
-Main grid : protocols n1,n5,native x 3 datasets x 7 losses x seeds   (hybrid at alpha=0.5)
-Ablation  : protocol n5 x 3 datasets x hybrid alpha in {0,0.1,0.3,0.5,0.7,0.9,1} x seeds
-            + linear schedule alpha 1.0 -> 0.5 (Reviewer 3)
 """
-import argparse
+make_jobs.py  —  Generate all experiment job commands
+======================================================
+Usage:
+    python make_jobs.py > jobs.txt
+    python make_jobs.py --seeds 0 1 2 --epochs 100 > jobs.txt
+"""
+import argparse, itertools
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-ap.add_argument("--chexpert_root", default="/path/to/CheXpert-v1.0-small")
-ap.add_argument("--protocols", nargs="+", default=["n1", "n5", "native"])
-ap.add_argument("--primary", default="n5")
-ap.add_argument("--chex_max_images", type=int, default=60000)
-a = ap.parse_args()
+parser = argparse.ArgumentParser()
+parser.add_argument("--seeds",    type=int, nargs="+", default=[0,1,2])
+parser.add_argument("--epochs",   type=int, default=100)
+parser.add_argument("--fid_pool", type=int, default=10000)
+parser.add_argument("--data_root",type=str, default="~/dataset")
+parser.add_argument("--out_root", type=str, default="./results")
+parser.add_argument("--batch_size",type=int,default=64)
+parser.add_argument("--datasets", type=str, nargs="+",
+                    default=["cifar10", "eurosat", "chexpert", "celeba"])
+parser.add_argument("--num_workers", type=int, default=8)
+args = parser.parse_args()
 
-LOSSES = ["std", "lsgan", "wgan", "wgangp", "hinge", "hinge_gp", "hybrid"]
-ALPHAS = [0, 0.1, 0.3, 0.7, 0.9, 1]          # 0.5 is already in the main grid
-jobs = []
+# ── Experiment matrix ──────────────────────────────────────────────────────────
+# Standard losses (alpha not needed)
+STANDARD_LOSSES = ["standard", "lsgan", "wgan", "wgangp", "hinge"]
 
+# Hybrid alpha values (reviewer requirement: 0.3, 0.5, 0.9)
+HYBRID_ALPHAS = [0.3, 0.5, 0.9]
 
-def cmd(ds, loss, proto, seed, extra=""):
-    c = f"python train.py --dataset {ds} --loss {loss} --protocol {proto} --seed {seed} {extra}"
-    if ds == "chexpert":
-        c += f" --chexpert_root {a.chexpert_root} --max_images {a.chex_max_images}"
-    return c.strip()
+DATASETS = args.datasets
 
+# Dataset-specific epochs (matched ~45k generator updates: 191k/128*30=44.8k, 162k/128*35=44.5k)
+DATASET_EPOCHS = {
+    "cifar10":  100,
+    "eurosat":  150,
+    "chexpert": 30,
+    "celeba":   35,
+}
 
-for proto in a.protocols:
-    for ds in ["cifar10", "eurosat", "chexpert"]:
-        for loss in LOSSES:
-            for s in a.seeds:
-                jobs.append(cmd(ds, loss, proto, s, "--alpha 0.5" if loss == "hybrid" else ""))
-for ds in ["cifar10", "eurosat", "chexpert"]:
-    for al in ALPHAS:
-        for s in a.seeds:
-            jobs.append(cmd(ds, "hybrid", a.primary, s, f"--alpha {al}"))
-    for s in a.seeds:
-        jobs.append(cmd(ds, "hybrid", a.primary, s, "--alpha 1.0 --alpha_end 0.5"))
-print("\n".join(jobs))
+DATASET_BATCHSIZE = {
+    "cifar10":  128,
+    "eurosat":  64,
+    "chexpert": 128,
+    "celeba":   128,
+}
+
+DATASET_IMGSIZE = {
+    "cifar10":  32,
+    "eurosat":  64,
+    "chexpert": 64,
+    "celeba":   64,
+}
+
+cmds = []
+
+# Seed outer loop so seed 0 of all datasets completes before seed 1 and seed 2
+for seed, dataset in itertools.product(args.seeds, DATASETS):
+    ep = DATASET_EPOCHS[dataset]
+    bs = DATASET_BATCHSIZE[dataset]
+    sz = DATASET_IMGSIZE[dataset]
+
+    # Standard losses
+    for loss in STANDARD_LOSSES:
+        cmd = (f"python train.py"
+               f" --dataset {dataset}"
+               f" --loss {loss}"
+               f" --seed {seed}"
+               f" --epochs {ep}"
+               f" --batch_size {bs}"
+               f" --img_size {sz}"
+               f" --fid_pool {args.fid_pool}"
+               f" --num_workers {args.num_workers}"
+               f" --data_root {args.data_root}"
+               f" --out_root {args.out_root}")
+        cmds.append(cmd)
+
+    # Hybrid with multiple alphas
+    for alpha in HYBRID_ALPHAS:
+        cmd = (f"python train.py"
+               f" --dataset {dataset}"
+               f" --loss hybrid"
+               f" --alpha {alpha}"
+               f" --seed {seed}"
+               f" --epochs {ep}"
+               f" --batch_size {bs}"
+               f" --img_size {sz}"
+               f" --fid_pool {args.fid_pool}"
+               f" --num_workers {args.num_workers}"
+               f" --data_root {args.data_root}"
+               f" --out_root {args.out_root}")
+        cmds.append(cmd)
+
+# Print all commands
+for cmd in cmds:
+    print(cmd)
+
+import sys
+print(f"\n# Total jobs: {len(cmds)}", file=sys.stderr)
+print(f"# Seeds: {args.seeds}", file=sys.stderr)
+print(f"# Datasets: {DATASETS}", file=sys.stderr)
+print(f"# Losses: {STANDARD_LOSSES} + hybrid x {HYBRID_ALPHAS}", file=sys.stderr)
