@@ -17,11 +17,22 @@
 
 \begin{document}
 
-\title{Controlled Cross-Domain Evaluation of GAN Loss Functions and a Hybrid Hinge--Wasserstein Objective}
+\title{A Novel Hybrid GAN Loss Function, Cross-Domain Evaluation \& Thereof}
 
-\author{\IEEEauthorblockN{Sanskar Kushwah, Tawseef Ayoub Shaikh, and Mohammad Yaseen Mir}
-\IEEEauthorblockA{Department of Computer Science \& Engineering, National Institute of Technology, Srinagar, J\&K, India--190006\\
-Email: \{2024MCSECS014, tawseef.shaikh\}@nitsri.ac.in, yaseen.eng10@gmail.com}}
+\author{\IEEEauthorblockN{Sanskar Kushwah}
+\IEEEauthorblockA{\textit{Dept.\ of CSE, NIT Srinagar}\\
+Srinagar, J\&K, India\\
+2024MCSECS014@nitsri.ac.in}
+\and
+\IEEEauthorblockN{Tawseef Ayoub Shaikh}
+\IEEEauthorblockA{\textit{Dept.\ of CSE, NIT Srinagar}\\
+Srinagar, J\&K, India\\
+tawseef.shaikh@nitsri.ac.in}
+\and
+\IEEEauthorblockN{Mohammad Yaseen Mir}
+\IEEEauthorblockA{\textit{Dept.\ of CSE, NIT Srinagar}\\
+Srinagar, J\&K, India\\
+yaseen.eng10@gmail.com}}
 
 \maketitle
 
@@ -41,7 +52,7 @@ Large-scale studies~\cite{lucic,kurach} fixed the backbone architecture while va
 \textbf{Contributions.}
 \begin{enumerate}
 \item A confound-free cross-loss benchmark on a unified DCGAN backbone (\texttt{InstanceNorm2d}, Adam $\mathrm{lr}{=}2{\times}10^{-4}$, $n_{\mathrm{critic}}{=}1$) across four domains: natural scenes (CIFAR-10), RGB satellite patches (EuroSAT), chest radiographs (CheXpert), and faces (CelebA).
-\item Multi-seed statistical validation (three seeds on CIFAR-10 and EuroSAT; single-seed baselines on CheXpert and CelebA) using $10{,}000$-sample final-checkpoint FID, precision/recall, pixel-space mode variance, numerical stability ($TS$), wall-clock training cost, and Holm-adjusted Welch $t$-tests.
+\item Multi-seed statistical validation (three seeds on CIFAR-10 and EuroSAT; $1$--$2$ completed seeds on CelebA and $1$ seed on CheXpert) using $10{,}000$-sample final-checkpoint FID, precision/recall, pixel-space mode variance, numerical stability ($TS$), wall-clock training cost, and Holm-adjusted Welch $t$-tests.
 \item Evaluation of HWGP-GAN, a convex interpolation of WGAN-GP and hinge critic losses (Eq.~\eqref{eq:hyb}), accompanied by a candid gradient analysis, a five-point $\alpha$ ablation, and an explicit account of limitations.
 \end{enumerate}
 
@@ -95,9 +106,12 @@ All experiments share the DCGAN topology of Fig.~\ref{fig:arch}. The generator m
 Table~\ref{tab:loss} summarises all compared objectives. \textbf{HWGP-GAN} interpolates the WGAN-GP and hinge critic losses via $\alpha\in[0,1]$:
 \begin{equation}
 \begin{aligned}
-\mathcal{L}_D(\alpha)&=\alpha\,\mathcal{L}_D^{\text{GP}}+(1-\alpha)\,\mathcal{L}_D^{\text{hinge}}\\
-&=\alpha\Big[\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]+\lambda\,\mathbb{E}_{\hat x}\big[(\lVert\nabla_{\hat x}D(\hat x)\rVert_2-1)^2\big]\Big]\\
-&\quad+(1-\alpha)\Big[\mathbb{E}_x[\max(0,1-D(x))]+\mathbb{E}_z[\max(0,1+D(G(z)))]\Big],
+\mathcal{L}_D(\alpha)
+&=\alpha\,\mathcal{L}_D^{\text{GP}}+(1-\alpha)\,\mathcal{L}_D^{\text{hinge}}\\
+&=\alpha\Big(\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]\\
+&\qquad+\lambda\,\mathbb{E}_{\hat x}\big[(\lVert\nabla_{\hat x}D(\hat x)\rVert_2-1)^2\big]\Big)\\
+&\quad+(1-\alpha)\Big(\mathbb{E}_x[\max(0,1-D(x))]\\
+&\qquad+\mathbb{E}_z[\max(0,1+D(G(z)))]\Big),
 \end{aligned}
 \label{eq:hyb}
 \end{equation}
@@ -138,7 +152,7 @@ $\mathcal L_G$ in Eq.~\eqref{eq:hybg} does not depend on $\alpha$; the result fo
 This proposition is deliberately modest: (i) $\alpha$ still shapes generator updates \emph{indirectly} through the critic that minimises $\mathcal L_D(\alpha)$, so Eq.~\eqref{eq:hybg} does not prove that generator gradients are non-vanishing or that training is unconditionally stable; (ii) the gradient penalty is a soft regulariser rather than an exact $1$-Lipschitz constraint, with effective weight $\alpha\lambda$ ($0.5\lambda=5$ at $\alpha=0.5$, vanishing at $\alpha=0$); and (iii) the two critic terms differ in scale and curvature (unbounded linear Wasserstein score difference versus saturating hinge margin). We therefore treat $\alpha$ sensitivity as an empirical question (Section~\ref{sec:ablation}).
 
 \subsection{Matched Training Protocol}
-Every loss shares identical optimisation: Adam with $\beta=(0.5,0.999)$, learning rate $2\times 10^{-4}$ for both $G$ and $D$, $n_{\mathrm{critic}}=1$ critic update per generator update, \texttt{InstanceNorm2d} in $D$, and no spectral normalisation. WGAN clips discriminator backbone weights to $[-0.01,0.01]$; WGAN-GP and HWGP-GAN use $\lambda=10$. Batch sizes are $128$ (CIFAR-10, CelebA), $64$ (EuroSAT), and $32$ (CheXpert). Training runs for $100$ epochs on CIFAR-10 ($3$ seeds), $150$ epochs on EuroSAT ($3$ seeds), $60$ epochs on CheXpert ($1$ seed), and $40$--$100$ epochs on CelebA ($1$ seed) on a single NVIDIA H100 GPU.
+Every loss shares identical optimisation: Adam with $\beta=(0.5,0.999)$, learning rate $2\times 10^{-4}$ for both $G$ and $D$, $n_{\mathrm{critic}}=1$ critic update per generator update, \texttt{InstanceNorm2d} in $D$, and no spectral normalisation. WGAN clips discriminator backbone weights to $[-0.01,0.01]$; WGAN-GP and HWGP-GAN use $\lambda=10$. Batch sizes are $128$ (CIFAR-10, CelebA), $64$ (EuroSAT), and $32$ (CheXpert). Training runs for $100$ epochs on CIFAR-10 ($3$ seeds), $150$ epochs on EuroSAT ($3$ seeds), $60$ epochs on CheXpert ($1$ seed), and $40$--$100$ epochs on CelebA ($1$--$2$ completed seeds per loss) on a single NVIDIA H100 GPU.
 
 \subsection{Evaluation and Statistics}
 \textbf{FID}~\cite{ttur} is computed from Inception-v3 pool-3 features~\cite{inception} using $10{,}000$ generated images against $10{,}000$ real training images at the \emph{final checkpoint} (no best-checkpoint cherry-picking). Because of $32\times 32$/$64\times 64$ resolution and $10{,}000$-sample size, FID values are not directly comparable with $50{,}000$-sample published numbers. \textbf{Precision and recall}~\cite{prec} use $k=3$ nearest neighbours over $2{,}048$ feature vectors. \textbf{Mode variance} reports intra-batch pixel-space variance $\mathrm{Var}(G(z))$ over normalised outputs $G(z)\in[-1,1]$. \textbf{Training stability} is measured numerically as $TS=\sigma_{\mathrm{FID}}/\mu_{\mathrm{FID}}$ over the last five evaluation checkpoints (lower is more stable). On multi-seed datasets, we report mean $\pm$ sample s.d.\ and compare HWGP-GAN ($\alpha=0.5$) against each baseline via Welch's $t$-test with Holm correction and Cohen's $d$.
@@ -151,7 +165,7 @@ Every loss shares identical optimisation: Adam with $\beta=(0.5,0.999)$, learnin
 
 \textbf{CheXpert ($1$ seed, $60$ epochs).} \resChex{} (Table~\ref{tab:chex}). Because ImageNet Inception-v3 features are imperfectly aligned with grayscale radiographs, CheXpert FID magnitudes are lower overall and should not be compared across domains.
 
-\textbf{CelebA ($1$ seed).} \resCelebA{} (Table~\ref{tab:celeba}). Figs.~\ref{fig:samples}--\ref{fig:qd} visualise final samples, FID trajectories, and quality--diversity trade-offs across domains.
+\textbf{CelebA ($1$--$2$ seeds, $64{\times}64$).} \resCelebA{} (Table~\ref{tab:celeba}). Figs.~\ref{fig:samples}--\ref{fig:qd} visualise final samples, FID trajectories, and quality--diversity trade-offs across domains.
 
 \begin{table}[!tb]
 \caption{CIFAR-10 Results ($3$ Seeds, Mean $\pm$ s.d., $10{,}000$-Sample Final FID)}
@@ -175,7 +189,7 @@ Every loss shares identical optimisation: Adam with $\beta=(0.5,0.999)$, learnin
 \end{table}
 
 \begin{table}[!tb]
-\caption{CelebA Results ($1$ Seed, $64{\times}64$)}
+\caption{CelebA Results ($64{\times}64$; $1$--$2$ Completed Seeds)}
 \label{tab:celeba}
 \centering\scriptsize
 \resizebox{\columnwidth}{!}{\input{tables/main_celeba}}
@@ -191,7 +205,7 @@ Every loss shares identical optimisation: Adam with $\beta=(0.5,0.999)$, learnin
 \begin{figure*}[!tb]
 \centering
 \genfig{fig_fid_curves.pdf}{width=0.94\textwidth}
-\caption{FID evolution versus epoch (mean $\pm$ s.d.\ over $3$ seeds on CIFAR-10 and EuroSAT; logarithmic vertical scale).}
+\caption{FID evolution versus epoch (mean $\pm$ s.d.\ over $3$ seeds on CIFAR-10 and EuroSAT; single seed on CheXpert and CelebA; logarithmic vertical scale).}
 \label{fig:fid}
 \end{figure*}
 
@@ -230,7 +244,7 @@ Table~\ref{tab:alpha} and Fig.~\ref{fig:alpha} vary $\alpha\in\{0.0,0.3,0.5,0.9,
 \end{figure*}
 
 \subsection{Cost Function Comparison and Computational Cost}
-Table~\ref{tab:cost} and Fig.~\ref{fig:cost} compare the divergence/margin properties and measured median epoch times under matched $n_{\mathrm{critic}}=1$ on an NVIDIA H100. Because WGAN-GP and HWGP-GAN compute second-order mixed derivatives for the gradient penalty, they incur higher per-epoch cost than unpenalised objectives. On CIFAR-10, Hinge takes $9.2$~s/epoch ($15.3$~min total) versus $13.9$~s/epoch ($23.2$~min) for WGAN-GP---roughly $1.5\times$ faster rather than $5\times$, so any $1/5$-cost claim is withdrawn. On EuroSAT, HWGP-GAN ($\alpha=0.5$) averages $12.4$~s/epoch ($31.2$~min over $150$ epochs), adding negligible overhead relative to pure WGAN-GP while yielding the best FID and recall on both multi-seed datasets. On CelebA ($162{,}770$ images), data I/O dominates per-epoch runtime ($\approx 410$--$414$~s/epoch across all losses).
+Table~\ref{tab:cost} and Fig.~\ref{fig:cost} compare the divergence/margin properties and measured median epoch times under matched $n_{\mathrm{critic}}=1$ on an NVIDIA H100. Because WGAN-GP and HWGP-GAN compute second-order mixed derivatives for the gradient penalty, they incur higher per-epoch cost than unpenalised objectives. On CIFAR-10, Hinge takes $9.2$~s/epoch ($15.3$~min total) versus $13.9$~s/epoch ($23.2$~min) for WGAN-GP---roughly $1.5\times$ faster rather than $5\times$, so any $1/5$-cost claim is withdrawn. On EuroSAT, HWGP-GAN ($\alpha=0.5$) averages $12.4$~s/epoch ($31.2$~min over $150$ epochs), adding negligible overhead relative to pure WGAN-GP while yielding the best FID and recall on both multi-seed datasets. On CelebA ($162{,}770$ images), earlier $100$-epoch runs averaged $\approx 410$~s/epoch under heavy shared-storage I/O contention, whereas subsequent $40$-epoch H100 runs with warm cache averaged $87$--$131$~s/epoch ($130.7$~s/epoch for WGAN-GP).
 
 \begin{table}[!tb]
 \caption{Cost Function Properties and Median Time per Epoch (s/epoch, H100)}
@@ -253,13 +267,13 @@ Table~\ref{tab:cost} and Fig.~\ref{fig:cost} compare the divergence/margin prope
 
 \textbf{Limitations.}
 (1) \emph{Single backbone and resolution:} All experiments use one DCGAN architecture at $32{\times}32$ and $64{\times}64$; results may differ on residual or style-based architectures at higher resolutions.
-(2) \emph{Sample size and statistical power:} Three seeds on CIFAR-10/EuroSAT limit power for small gaps against WGAN-GP, while CheXpert ($60$ epochs, batch size $32$) and CelebA ($40$--$100$ epochs) currently have single-seed runs.
+(2) \emph{Sample size and statistical power:} Three seeds on CIFAR-10/EuroSAT limit power for small gaps against WGAN-GP, while CheXpert ($60$ epochs, batch size $32$) uses a single seed and CelebA currently includes $1$--$2$ completed seeds per objective.
 (3) \emph{Evaluation metrics:} FID and precision/recall use ImageNet-pretrained Inception-v3 features, which are suboptimal for radiographs; $10{,}000$-sample low-resolution FIDs are not comparable to $50{,}000$-sample benchmarks.
 (4) \emph{Modality and clinical scope:} EuroSAT uses only the $3$ RGB bands rather than $13$ multispectral bands, and clinical utility on CheXpert requires downstream pathology classification or radiologist validation.
 (5) \emph{Incomplete decoupling:} A standalone Hinge+GP control and separate variation of $\alpha\lambda$ remain to be evaluated.
 
 \section{Conclusion and Future Work}
-Under a matched protocol controlling architecture, critic normalisation (\texttt{InstanceNorm2d}), and update schedule ($n_{\mathrm{critic}}=1$), HWGP-GAN ($\alpha=0.5$) attains the lowest mean FID and highest recall on CIFAR-10 ($28.22\pm 2.12$, recall $0.381$) and EuroSAT ($26.23\pm 2.42$, recall $0.426$), while $\alpha\in\{0.3,0.5\}$ also achieves the lowest single-seed FID on CheXpert ($6.38$--$7.03$) and CelebA ($9.69$--$10.23$). Gradient regularisation is the primary factor preventing collapse on structured satellite imagery, whereas baseline rankings shift markedly across domains.
+Under a matched protocol controlling architecture, critic normalisation (\texttt{InstanceNorm2d}), and update schedule ($n_{\mathrm{critic}}=1$), HWGP-GAN ($\alpha=0.5$) attains the lowest mean FID and highest recall on CIFAR-10 ($28.22\pm 2.12$, recall $0.381$) and EuroSAT ($26.23\pm 2.42$, recall $0.426$), while $\alpha\in\{0.3,0.5\}$ also achieves the lowest FID on CheXpert ($6.38$--$7.03$) and CelebA ($10.21$--$10.65$). Gradient regularisation is the primary factor preventing collapse on structured satellite imagery, whereas baseline rankings shift markedly across domains.
 
 \textbf{Future Work.} Future extensions will: (i)~evaluate a decoupled Hinge+GP baseline alongside finer $\alpha\in\{0.1,0.7\}$ and dynamic annealing schedules $\alpha(t):1\to 0.5$ to isolate hinge-margin effects from Lipschitz regularisation; (ii)~extend the matched-protocol benchmark to higher-resolution ResNet and StyleGAN backbones ($256{\times}256$); (iii)~incorporate radiograph-specific CheXpert DenseNet-121 feature distances, SSIM, and downstream diagnostic AUC evaluation; and (iv)~benchmark full $13$-band multispectral EuroSAT synthesis with isolated FLOPs and GPU-memory profiling.
 

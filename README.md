@@ -1,7 +1,7 @@
-# Controlled Cross-Domain Evaluation of GAN Loss Functions & HWGP-GAN
+# A Novel Hybrid GAN Loss Function, Cross-Domain Evaluation & Thereof
 
 Official reproducible codebase for the manuscript:
-> **Controlled Cross-Domain Evaluation of GAN Loss Functions and a Hybrid Hinge--Wasserstein Objective**  
+> **A Novel Hybrid GAN Loss Function, Cross-Domain Evaluation & Thereof**  
 > Sanskar Kushwah, Tawseef Ayoub Shaikh, and Mohammad Yaseen Mir  
 > *Department of Computer Science & Engineering, National Institute of Technology Srinagar*
 
@@ -36,34 +36,37 @@ All methods share:
 | LSGAN | — | 38.81 ± 2.84 | 0.272 ± 0.019 | 90.25 ± 8.52 | 0.134 ± 0.025 |
 | WGAN | — | 69.01 ± 4.82 | 0.130 ± 0.001 | 71.72 ± 1.60 | 0.089 ± 0.024 |
 
-### Single-Seed Evaluations (CheXpert 60 Epochs & CelebA)
+### CheXpert (1 Seed, 60 Epochs) & CelebA (1–2 Completed Seeds, 40–100 Epochs)
 
 | Loss | CheXpert FID $\downarrow$ | CheXpert Recall $\uparrow$ | CelebA FID $\downarrow$ | CelebA Recall $\uparrow$ |
 |---|---|---|---|---|
-| HWGP-GAN ($\alpha=0.3$) | **6.38** | **0.547** | **9.69** | **0.501** |
-| HWGP-GAN ($\alpha=0.5$) | 7.03 | 0.538 | 10.23 | 0.490 |
-| LSGAN | 9.18 | 0.500 | 18.92 | 0.391 |
-| WGAN-GP | 12.55 | 0.467 | — | — |
-| Standard GAN | 16.51 | 0.350 | 31.60 | 0.260 |
-| Hinge Loss | 16.71 | 0.412 | 23.02 | 0.328 |
-| WGAN | 66.23 | 0.067 | 37.03 | 0.245 |
+| HWGP-GAN ($\alpha=0.3$) | **6.38** | **0.547** | **10.21 ± 0.73** (2s) | 0.471 ± 0.044 |
+| HWGP-GAN ($\alpha=0.5$) | 7.03 | 0.538 | 10.65 ± 0.59 (2s) | **0.483 ± 0.011** |
+| HWGP-GAN ($\alpha=0.9$) | — | — | 13.47 (1s) | 0.424 |
+| LSGAN | 9.18 | 0.500 | 18.92 (1s) | 0.391 |
+| WGAN-GP | 12.55 | 0.467 | 54.02 (1s) | 0.093 |
+| Standard GAN | 16.51 | 0.350 | 31.60 (1s) | 0.260 |
+| Hinge Loss | 16.71 | 0.412 | 23.52 ± 0.70 (2s) | 0.299 ± 0.041 |
+| WGAN | 66.23 | 0.067 | 37.03 (1s) | 0.245 |
 
 ---
 
-## Repository Structure
+## Repository Structure (`gan_bench_code/`)
 
 ```text
-.
+gan_bench_code/
 ├── train.py                # Unified controlled DCGAN trainer (all 6 losses + alpha sweep)
 ├── make_jobs.py            # Generates reproducible SLURM/CLI job matrix
 ├── missing_jobs.py         # Verifies completed epochs and detects incomplete runs
-├── aggregate.py            # Computes mean ± std, TS (Eq. 14), t-tests, and LaTeX tables
+├── aggregate.py            # Computes mean ± std, TS, Welch t-tests, and LaTeX tables
 ├── make_paper_figs.py      # Generates sample grids, cost comparison, and FID curves
 ├── slurm_array.sh          # SLURM job array submission script
 ├── requirements.txt        # Python dependencies
 ├── results/                # Aggregated CSVs and timing summaries
-├── paper/                  # LaTeX sources (main.tex, main_no_celeba.tex), tables, figures
-└── docs/                   # Point-by-point reviewer response letter
+├── paper/                  # 4-dataset (with CelebA) LaTeX, tables, figs, PDFs & 2-col Word docs
+├── paper_no_celeba/        # 3-dataset (no CelebA) LaTeX, figs, PDFs & 2-col Word docs
+├── scripts/                # Document/figure update and 2-col IEEE Word generation scripts
+└── docs/                   # Point-by-point reviewer response letters & plan-vs-done reports
 ```
 
 ---
@@ -72,6 +75,7 @@ All methods share:
 
 ### 1. Install Dependencies
 ```bash
+cd gan_bench_code
 pip install -r requirements.txt
 ```
 

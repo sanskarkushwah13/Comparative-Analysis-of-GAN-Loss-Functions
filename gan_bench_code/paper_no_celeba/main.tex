@@ -16,11 +16,22 @@
 
 \begin{document}
 
-\title{Controlled Cross-Domain Evaluation of GAN Loss Functions and a Hybrid Hinge--Wasserstein Objective}
+\title{A Novel Hybrid GAN Loss Function, Cross-Domain Evaluation \& Thereof}
 
-\author{\IEEEauthorblockN{Sanskar Kushwah, Tawseef Ayoub Shaikh, and Mohammad Yaseen Mir}
-\IEEEauthorblockA{Department of Computer Science \& Engineering, National Institute of Technology, Srinagar, J\&K, India--190006\\
-Email: \{2024MCSECS014, tawseef.shaikh\}@nitsri.ac.in, yaseen.eng10@gmail.com}}
+\author{\IEEEauthorblockN{Sanskar Kushwah}
+\IEEEauthorblockA{\textit{Dept.\ of CSE, NIT Srinagar}\\
+Srinagar, J\&K, India\\
+2024MCSECS014@nitsri.ac.in}
+\and
+\IEEEauthorblockN{Tawseef Ayoub Shaikh}
+\IEEEauthorblockA{\textit{Dept.\ of CSE, NIT Srinagar}\\
+Srinagar, J\&K, India\\
+tawseef.shaikh@nitsri.ac.in}
+\and
+\IEEEauthorblockN{Mohammad Yaseen Mir}
+\IEEEauthorblockA{\textit{Dept.\ of CSE, NIT Srinagar}\\
+Srinagar, J\&K, India\\
+yaseen.eng10@gmail.com}}
 
 \maketitle
 
@@ -93,9 +104,12 @@ All experiments share the DCGAN topology of Fig.~\ref{fig:arch}. The generator m
 Table~\ref{tab:loss} summarises all compared objectives. \textbf{HWGP-GAN} interpolates the WGAN-GP and hinge critic losses via $\alpha\in[0,1]$:
 \begin{equation}
 \begin{aligned}
-\mathcal{L}_D(\alpha)&=\alpha\,\mathcal{L}_D^{\text{GP}}+(1-\alpha)\,\mathcal{L}_D^{\text{hinge}}\\
-&=\alpha\Big[\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]+\lambda\,\mathbb{E}_{\hat x}\big[(\lVert\nabla_{\hat x}D(\hat x)\rVert_2-1)^2\big]\Big]\\
-&\quad+(1-\alpha)\Big[\mathbb{E}_x[\max(0,1-D(x))]+\mathbb{E}_z[\max(0,1+D(G(z)))]\Big],
+\mathcal{L}_D(\alpha)
+&=\alpha\,\mathcal{L}_D^{\text{GP}}+(1-\alpha)\,\mathcal{L}_D^{\text{hinge}}\\
+&=\alpha\Big(\mathbb{E}_z[D(G(z))]-\mathbb{E}_x[D(x)]\\
+&\qquad+\lambda\,\mathbb{E}_{\hat x}\big[(\lVert\nabla_{\hat x}D(\hat x)\rVert_2-1)^2\big]\Big)\\
+&\quad+(1-\alpha)\Big(\mathbb{E}_x[\max(0,1-D(x))]\\
+&\qquad+\mathbb{E}_z[\max(0,1+D(G(z)))]\Big),
 \end{aligned}
 \label{eq:hyb}
 \end{equation}
@@ -276,6 +290,7 @@ $0.5$ & \textbf{28.22{\scriptsize$\pm$2.12}} & \textbf{26.23{\scriptsize$\pm$2.4
 $0.9$ & 30.87{\scriptsize$\pm$2.54} & 28.05{\scriptsize$\pm$4.50} & -- \\
 $1.0$ (WGAN-GP) & 32.33{\scriptsize$\pm$2.84} & 27.93{\scriptsize$\pm$1.58} & 12.55 \\
 \bottomrule
+\multicolumn{4}{@{}l@{}}{\scriptsize `--': run not completed within single-GPU wall-time limit.}
 \end{tabular}}
 \end{table}
 
