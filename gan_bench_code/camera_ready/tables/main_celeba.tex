@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Loss & Ep. (Seeds) & FID$\downarrow$ & Prec.$\uparrow$ & Rec.$\uparrow$ & ModeVar & TS$\downarrow$ \\
+\midrule
+Standard GAN & 100 & 31.60 & \textbf{0.805} & 0.260 & 0.254 & 0.083 \\
+LSGAN & 100 & 18.92 & 0.648 & 0.391 & 0.279 & \textbf{0.027} \\
+WGAN & 100 & 37.03 & 0.497 & 0.245 & 0.374 & 0.096 \\
+WGAN-GP & 40 & 54.02 & 0.389 & 0.093 & \textbf{0.435} & 0.391 \\
+Hinge & 40 (2s) & 23.52{\scriptsize$\pm$0.70} & 0.744{\scriptsize$\pm$0.023} & 0.299{\scriptsize$\pm$0.041} & 0.265 & 0.060 \\
+HWGP-GAN ($\alpha{=}0.3$) & 40 (2s) & \textbf{10.21{\scriptsize$\pm$0.73}} & 0.721{\scriptsize$\pm$0.052} & 0.471{\scriptsize$\pm$0.044} & 0.347 & 0.338 \\
+HWGP-GAN ($\alpha{=}0.5$) & 40 (2s) & 10.65{\scriptsize$\pm$0.59} & 0.700{\scriptsize$\pm$0.001} & \textbf{0.483{\scriptsize$\pm$0.011}} & 0.358 & 0.337 \\
+HWGP-GAN ($\alpha{=}0.9$) & 40 & 13.47 & 0.744 & 0.424 & 0.319 & 0.421 \\
+\bottomrule
+\end{tabular}

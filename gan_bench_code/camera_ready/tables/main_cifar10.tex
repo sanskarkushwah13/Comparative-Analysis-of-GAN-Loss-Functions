@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Loss & FID$\downarrow$ & Prec.$\uparrow$ & Rec.$\uparrow$ & ModeVar & TS$\downarrow$ & Time (m) \\
+\midrule
+Standard GAN & 36.95{\scriptsize$\pm$0.58} & 0.790{\scriptsize$\pm$0.012} & 0.310{\scriptsize$\pm$0.015} & 0.2120{\scriptsize$\pm$0.0187} & \textbf{0.034} & 14.1 \\
+LSGAN & 38.81{\scriptsize$\pm$2.84} & 0.785{\scriptsize$\pm$0.028} & 0.272{\scriptsize$\pm$0.019} & 0.2262{\scriptsize$\pm$0.0154} & 0.043 & \textbf{9.8} \\
+WGAN & 69.01{\scriptsize$\pm$4.82} & 0.676{\scriptsize$\pm$0.022} & 0.130{\scriptsize$\pm$0.001} & \textbf{0.3265{\scriptsize$\pm$0.0394}} & 0.072 & 15.3 \\
+WGAN-GP & 32.33{\scriptsize$\pm$2.84} & 0.719{\scriptsize$\pm$0.045} & 0.331{\scriptsize$\pm$0.034} & 0.2985{\scriptsize$\pm$0.0226} & 0.106 & 23.2 \\
+Hinge & 35.20{\scriptsize$\pm$2.04} & \textbf{0.796{\scriptsize$\pm$0.028}} & 0.312{\scriptsize$\pm$0.015} & 0.2031{\scriptsize$\pm$0.0057} & 0.036 & 15.3 \\
+HWGP-GAN ($\alpha{=}0.3$) & 31.08{\scriptsize$\pm$0.41} & 0.718{\scriptsize$\pm$0.006} & 0.351{\scriptsize$\pm$0.019} & 0.2689{\scriptsize$\pm$0.0143} & 0.095 & 23.2 \\
+HWGP-GAN ($\alpha{=}0.5$) & \textbf{28.22{\scriptsize$\pm$2.12}} & 0.716{\scriptsize$\pm$0.002} & \textbf{0.381{\scriptsize$\pm$0.016}} & 0.2778{\scriptsize$\pm$0.0098} & 0.090 & 22.7 \\
+HWGP-GAN ($\alpha{=}0.9$) & 30.87{\scriptsize$\pm$2.54} & 0.723{\scriptsize$\pm$0.022} & 0.345{\scriptsize$\pm$0.022} & 0.2622{\scriptsize$\pm$0.0207} & 0.121 & 21.2 \\
+\bottomrule
+\end{tabular}
